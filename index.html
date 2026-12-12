@@ -12,6 +12,7 @@ html,body{margin:0;padding:0;height:100%;background:#0A2F46;overflow:hidden}
 <div id="load">Abriendo el portal…</div>
 <iframe id="app" title="Portal de clientes CityHub" allow="camera; clipboard-write" allowfullscreen></iframe>
 <script>
+if(location.protocol==="http:"&&location.hostname!=="localhost"){location.replace("https://"+location.host+location.pathname+location.search)}
 var U="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec";
 var f=document.getElementById("app");
 f.onload=function(){document.getElementById("load").className="off"};
