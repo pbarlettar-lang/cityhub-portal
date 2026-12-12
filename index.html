@@ -1,5 +1,22 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CityHub · Portal de clientes</title><meta http-equiv="refresh" content="0;url=https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">
-<script>location.replace("https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec"+location.search)</script>
-<style>body{font-family:Arial,sans-serif;background:#0A2F46;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}a{color:#E6442E}</style></head>
-<body><p>Abriendo el portal… <a href="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">Entrar</a></p></body></html>
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CityHub · Portal de clientes</title>
+<meta name="theme-color" content="#0A2F46">
+<link rel="icon" href="https://cityhub.com.co/img/logo.png">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#0A2F46;overflow:hidden}
+#app{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;display:block;background:#fff}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-family:Arial,sans-serif;font-size:15px;pointer-events:none;transition:opacity .3s}
+#load.off{opacity:0}
+</style></head><body>
+<div id="load">Abriendo el portal…</div>
+<iframe id="app" title="Portal de clientes CityHub" allow="camera; clipboard-write" allowfullscreen></iframe>
+<script>
+var U="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec";
+var f=document.getElementById("app");
+f.onload=function(){document.getElementById("load").className="off"};
+f.src=U+location.search;
+if(/[?&]v=franlu/.test(location.search))document.title="FranLu · City Hub";
+</script>
+<noscript><p style="color:#fff;font-family:Arial;padding:20px">Activa JavaScript o <a style="color:#E6442E" href="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">entra aquí</a>.</p></noscript>
+</body></html>
