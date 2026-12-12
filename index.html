@@ -18,6 +18,16 @@ var f=document.getElementById("app");
 f.onload=function(){document.getElementById("load").className="off"};
 f.src=U+location.search;
 if(/[?&]v=franlu/.test(location.search))document.title="FranLu · City Hub";
+/* Sesión recordada aquí (primer nivel): Safari/iPhone borra el almacenamiento del marco de Google. */
+var K="ch_sesion";
+function nuestro(w){for(var i=0;i<6&&w;i++){if(w===f.contentWindow)return true;var p;try{p=w.parent}catch(x){return false}if(!p||p===w)return false;w=p}return false}
+window.addEventListener("message",function(e){var d=e.data;if(!d||typeof d!=="object"||d.ch!==1)return;
+if(!/^https:\/\/n-[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)||!nuestro(e.source))return;
+var s={};try{s=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(x){s={}}
+if(d.op==="get"){e.source.postMessage({ch:1,op:"ses",tok:s.tok||"",correo:s.correo||""},e.origin)}
+else if(d.op==="set"){s={tok:String(d.tok||""),correo:String(d.correo||s.correo||"")};try{localStorage.setItem(K,JSON.stringify(s))}catch(x){}}
+else if(d.op==="del"){try{localStorage.setItem(K,JSON.stringify({tok:"",correo:s.correo||""}))}catch(x){}}
+});
 </script>
 <noscript><p style="color:#fff;font-family:Arial;padding:20px">Activa JavaScript o <a style="color:#E6442E" href="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">entra aquí</a>.</p></noscript>
 </body></html>
