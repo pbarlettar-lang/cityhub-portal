@@ -13,7 +13,7 @@ html,body{margin:0;padding:0;height:100%;background:#0A2F46;overflow:hidden}
 <iframe id="app" title="Portal de clientes CityHub" allow="camera; clipboard-write" allowfullscreen></iframe>
 <script>
 if(location.protocol==="http:"&&location.hostname!=="localhost"){location.replace("https://"+location.host+location.pathname+location.search)}
-var U="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec";
+var U="https://script.google.com/macros/s/AKfycby89OhAo6z4wvVgYDzfLuemUOQo-uncLD5x4gJRQ0_LYv_kGFri74Zh7kD2FQ7nQMI-/exec";
 var f=document.getElementById("app");
 f.onload=function(){document.getElementById("load").className="off"};
 f.src=U+location.search;
@@ -29,5 +29,5 @@ else if(d.op==="set"){s={tok:String(d.tok||""),correo:String(d.correo||s.correo|
 else if(d.op==="del"){try{localStorage.setItem(K,JSON.stringify({tok:"",correo:s.correo||""}))}catch(x){}}
 });
 </script>
-<noscript><p style="color:#fff;font-family:Arial;padding:20px">Activa JavaScript o <a style="color:#E6442E" href="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">entra aquí</a>.</p></noscript>
+<noscript><p style="color:#fff;font-family:Arial;padding:20px">Activa JavaScript o <a style="color:#E6442E" href="https://script.google.com/macros/s/AKfycby89OhAo6z4wvVgYDzfLuemUOQo-uncLD5x4gJRQ0_LYv_kGFri74Zh7kD2FQ7nQMI-/exec">entra aquí</a>.</p></noscript>
 </body></html>
