@@ -22,7 +22,8 @@ Funciones del celular (código en `../index.html`, corre solo dentro de la app d
 - Notificaciones nativas: listas pero apagadas (`PUSH_ACTIVO=false`) hasta tener la llave APNs de la cuenta de Apple.
 
 ## Pendiente
-1. Notificaciones web gratis como Water App (Push.gs con VAPID, sin Firebase): sirven en Android y en la web.
+1. Notificaciones web (como Water App, sin Firebase): la parte de la página ya está (`/sw.js` y botón «Activar» en `index.html`).
+   Falta instalar `PushPortal.gs` en el Apps Script del portal (copia en la carpeta del proyecto Portal_Clientes/parches/notificaciones_29dic/).
 2. Páginas `/privacidad/` y `/eliminar-cuenta/` en cityhub.com.co (adaptar las de Water App).
 3. Usuario «Cocina Demo» con datos inventados para los revisores.
 4. Ficha de la tienda: capturas, textos, Seguridad de los datos y clasificación de contenido.
