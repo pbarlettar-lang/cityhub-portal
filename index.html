@@ -53,6 +53,34 @@ if(CAP){
     PN.checkPermissions().then(function(p){return p.receive==="granted"?p:PN.requestPermissions()}).then(function(p){if(p.receive==="granted")PN.register()}).catch(function(){});
   }
 }
+/* ===== Notificaciones web (Android, computador y iPhone con la app web instalada). Igual que Water App. =====
+   El portal (dentro del marco) pide {ch:1,op:"pushActivar",clave:<VAPID pública>}; aquí se muestra un botón propio
+   (el permiso del navegador solo se puede pedir con un toque en esta página) y se devuelve {op:"pushSub",sub}. */
+var SWR=null;
+if(!CAP&&"serviceWorker" in navigator&&"PushManager" in window){navigator.serviceWorker.register("/sw.js").then(function(r){SWR=r}).catch(function(){})}
+function pushEstado(){
+  if(CAP)return Promise.resolve({soporta:false,motivo:"app-ios"});
+  if(!SWR||!("Notification" in window))return Promise.resolve({soporta:false});
+  return SWR.pushManager.getSubscription().then(function(s){return{soporta:true,permiso:Notification.permission,sub:s?s.toJSON():null}});
+}
+function b64u(t){t=t.replace(/-/g,"+").replace(/_/g,"/");t+="===".slice((t.length+3)%4);var b=atob(t),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function ofrecerAvisos(clave,src,org){
+  if(!SWR||!clave)return;
+  var v=document.getElementById("chAv");if(v)v.remove();
+  v=document.createElement("div");v.id="chAv";
+  v.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;background:#0A2F46;color:#fff;border-radius:14px;padding:14px;font:15px Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center";
+  v.innerHTML='<span style="flex:1">Recibe avisos de recibos, pagos y pedidos en este celular.</span><button id="chAvSi" style="background:#E6442E;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:bold">Activar</button><button id="chAvNo" style="background:none;color:#fff;border:0;font-size:20px">✕</button>';
+  document.body.appendChild(v);
+  var fin=function(x){v.remove();x.ch=1;x.op="pushSub";src.postMessage(x,org)};
+  document.getElementById("chAvNo").onclick=function(){fin({ok:false,motivo:"cerrado"})};
+  document.getElementById("chAvSi").onclick=function(){
+    Notification.requestPermission().then(function(p){
+      if(p!=="granted")return fin({ok:false,motivo:p});
+      return SWR.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(clave)}).then(function(s){
+        fin({ok:true,sub:s.toJSON(),disp:/Android/i.test(navigator.userAgent)?"android":(/iPhone|iPad/i.test(navigator.userAgent)?"iphone":"computador")})});
+    }).catch(function(err){fin({ok:false,motivo:String(err&&err.message||err)})});
+  };
+}
 /* Sesión recordada aquí (primer nivel): Safari/iPhone borra el almacenamiento del marco de Google. */
 var K="ch_sesion";
 function nuestro(w){for(var i=0;i<6&&w;i++){if(w===f.contentWindow)return true;var p;try{p=w.parent}catch(x){return false}if(!p||p===w)return false;w=p}return false}
@@ -62,6 +90,8 @@ var s={};try{s=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(x){s={}}
 if(d.op==="get"){var src=e.source,org=e.origin;var manda=function(tok){src.postMessage({ch:1,op:"ses",tok:tok,correo:s.correo||"",app:CAP?1:0,push:CAP?(localStorage.getItem("ch_push")||""):""},org)};
 if(CAP&&s.tok&&!bioOk){huella().then(function(ok){if(ok)bioOk=true;manda(ok?s.tok:"")})}else{manda(s.tok||"")}}
 else if(d.op==="file"&&CAP){guardarYCompartir(d)}
+else if(d.op==="pushEstado"){pushEstado().then(function(x){x.ch=1;x.op="pushEstado";e.source.postMessage(x,e.origin)})}
+else if(d.op==="pushActivar"&&!CAP){ofrecerAvisos(String(d.clave||""),e.source,e.origin)}
 else if(d.op==="set"){s={tok:String(d.tok||""),correo:String(d.correo||s.correo||"")};try{localStorage.setItem(K,JSON.stringify(s))}catch(x){}}
 else if(d.op==="del"){try{localStorage.setItem(K,JSON.stringify({tok:"",correo:s.correo||""}))}catch(x){}}
 });
