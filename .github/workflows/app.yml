@@ -1,0 +1,52 @@
+# App de CityHub en las tiendas.
+# Android = Trusted Web Activity (como Water App) en tiendas/android. iPhone = Capacitor en tiendas/ios.
+# Firma Android: secretos CITYHUB_KEYSTORE_BASE64 y CITYHUB_KEYSTORE_PASSWORD (alias cityhub). Sin ellos sale de prueba.
+name: App CityHub (tiendas)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["tiendas/**", ".github/workflows/app.yml"]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: tiendas/android } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Instalar Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Compilar (prueba, AAB y APK)
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug bundleRelease assembleRelease
+      - name: Firmar si hay llave
+        env:
+          KS_B64: ${{ secrets.CITYHUB_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.CITYHUB_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ../../salida
+          cp app/build/outputs/apk/debug/app-debug.apk ../../salida/CityHub-prueba.apk
+          [ -z "$KS_B64" ] && { echo "::notice::Sin llave de firma: solo APK de prueba."; exit 0; }
+          echo "$KS_B64" | base64 -d > /tmp/k.keystore
+          V=$(python3 -c "import json;m=json.load(open('twa-manifest.json'));print(m['appVersionName']+'-'+str(m['appVersionCode']))")
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore /tmp/k.keystore -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -signedjar ../../salida/CityHub-$V.aab app/build/outputs/bundle/release/app-release.aab cityhub
+          rm -f /tmp/k.keystore
+      - uses: actions/upload-artifact@v5
+        with: { name: CityHub-android, path: salida/ }
+  ios:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: tiendas/ios } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Compilar para simulador (sin firma; la firma es con el equipo de ILTS en Apple)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build | tail -25

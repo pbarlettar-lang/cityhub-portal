@@ -1,0 +1,42 @@
+{
+  "packageId": "co.com.cityhub.app",
+  "host": "portal.cityhub.com.co",
+  "name": "CityHub",
+  "launcherName": "CityHub",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0A2F46",
+  "themeColorDark": "#0A2F46",
+  "navigationColor": "#0A2F46",
+  "navigationColorDark": "#0A2F46",
+  "navigationDividerColor": "#0A2F46",
+  "navigationDividerColorDark": "#0A2F46",
+  "backgroundColor": "#0A2F46",
+  "enableNotifications": true,
+  "startUrl": "/?app=android",
+  "iconUrl": "https://portal.cityhub.com.co/icon-512.png",
+  "maskableIconUrl": "https://portal.cityhub.com.co/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./cityhub-upload.keystore",
+    "alias": "cityhub"
+  },
+  "appVersionName": "1.0.0",
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://portal.cityhub.com.co/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.com.cityhub.app",
+      "sha256_cert_fingerprints": [
+        "FF:23:F4:42:94:C4:B4:D7:A1:91:D8:5F:56:84:6B:8E:1B:46:34:F4:9E:6A:A6:37:C9:D5:96:E5:05:59:89:98"
+      ]
+    }
+  }
+]
