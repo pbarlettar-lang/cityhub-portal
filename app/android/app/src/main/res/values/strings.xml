@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">CityHub</string>
-    <string name="title_activity_main">CityHub</string>
-    <string name="package_name">co.com.cityhub.app</string>
-    <string name="custom_url_scheme">co.com.cityhub.app</string>
-</resources>
