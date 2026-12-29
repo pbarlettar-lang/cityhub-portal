@@ -8,6 +8,8 @@ html,body{margin:0;padding:0;height:100%;background:#0A2F46;overflow:hidden}
 #app{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;display:block;background:#fff}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-family:Arial,sans-serif;font-size:15px;pointer-events:none;transition:opacity .3s}
 #load.off{opacity:0}
+/* Solo dentro de la app de las tiendas: respetar la barra de estado y la del iPhone */
+.cap #app{top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));height:auto}
 </style></head><body>
 <div id="load">Abriendo el portal…</div>
 <iframe id="app" title="Portal de clientes CityHub" allow="camera; clipboard-write" allowfullscreen></iframe>
@@ -18,13 +20,48 @@ var f=document.getElementById("app");
 f.onload=function(){document.getElementById("load").className="off"};
 f.src=U+location.search;
 if(/[?&]v=franlu/.test(location.search))document.title="FranLu · City Hub";
+/* ===== App de las tiendas (Capacitor). En la web normal nada de esto corre. ===== */
+var CAP=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+var PUSH_ACTIVO=false; /* se prende cuando ILTS tenga Firebase (Android) y la llave de notificaciones de Apple */
+var bioOk=false;
+function plug(n){return Capacitor.registerPlugin(n)}
+function huella(){ /* Face ID / huella / clave del celular antes de abrir una sesión guardada */
+  var B=plug("BiometricAuthNative");
+  return B.checkBiometry().then(function(c){
+    if(!c.isAvailable&&!c.deviceIsSecure)return true;
+    return B.internalAuthenticate({reason:"Abre tu portal de CityHub",cancelTitle:"Cancelar",allowDeviceCredential:true,iosFallbackTitle:"Usar código",androidTitle:"CityHub",androidSubtitle:"Confirma que eres tú"}).then(function(){return true});
+  }).catch(function(){return false});
+}
+function guardarYCompartir(d){ /* PDFs y fotos que el portal descarga: en la app se abren con el menú Compartir */
+  var nombre=String(d.nombre||"archivo").replace(/[^\w.\- ]+/g,"_");
+  plug("Filesystem").writeFile({path:nombre,data:String(d.b64||""),directory:"CACHE"})
+  .then(function(r){return plug("Share").share({title:nombre,url:r.uri,dialogTitle:"Guardar o enviar"})})
+  .catch(function(){});
+}
+if(CAP){
+  document.documentElement.className+=" cap";
+  var fuera=0;
+  plug("App").addListener("appStateChange",function(st){
+    if(!st.isActive){fuera=Date.now();return}
+    if(fuera&&Date.now()-fuera>10*60*1000){bioOk=false;f.src=f.src} /* 10 min afuera: pide Face ID otra vez */
+    fuera=0;
+  });
+  if(PUSH_ACTIVO){
+    var PN=plug("PushNotifications");
+    PN.addListener("registration",function(t){try{localStorage.setItem("ch_push",t.value)}catch(x){}});
+    PN.addListener("pushNotificationActionPerformed",function(a){var r=a&&a.notification&&a.notification.data&&a.notification.data.ruta;if(r)f.src=U+"?app=1&ruta="+encodeURIComponent(r)});
+    PN.checkPermissions().then(function(p){return p.receive==="granted"?p:PN.requestPermissions()}).then(function(p){if(p.receive==="granted")PN.register()}).catch(function(){});
+  }
+}
 /* Sesión recordada aquí (primer nivel): Safari/iPhone borra el almacenamiento del marco de Google. */
 var K="ch_sesion";
 function nuestro(w){for(var i=0;i<6&&w;i++){if(w===f.contentWindow)return true;var p;try{p=w.parent}catch(x){return false}if(!p||p===w)return false;w=p}return false}
 window.addEventListener("message",function(e){var d=e.data;if(!d||typeof d!=="object"||d.ch!==1)return;
 if(!/^https:\/\/n-[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)||!nuestro(e.source))return;
 var s={};try{s=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(x){s={}}
-if(d.op==="get"){e.source.postMessage({ch:1,op:"ses",tok:s.tok||"",correo:s.correo||""},e.origin)}
+if(d.op==="get"){var src=e.source,org=e.origin;var manda=function(tok){src.postMessage({ch:1,op:"ses",tok:tok,correo:s.correo||"",app:CAP?1:0,push:CAP?(localStorage.getItem("ch_push")||""):""},org)};
+if(CAP&&s.tok&&!bioOk){huella().then(function(ok){if(ok)bioOk=true;manda(ok?s.tok:"")})}else{manda(s.tok||"")}}
+else if(d.op==="file"&&CAP){guardarYCompartir(d)}
 else if(d.op==="set"){s={tok:String(d.tok||""),correo:String(d.correo||s.correo||"")};try{localStorage.setItem(K,JSON.stringify(s))}catch(x){}}
 else if(d.op==="del"){try{localStorage.setItem(K,JSON.stringify({tok:"",correo:s.correo||""}))}catch(x){}}
 });
