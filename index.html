@@ -95,6 +95,12 @@ else if(d.op==="pushActivar"&&!CAP){ofrecerAvisos(String(d.clave||""),e.source,e
 else if(d.op==="set"){s={tok:String(d.tok||""),correo:String(d.correo||s.correo||"")};try{localStorage.setItem(K,JSON.stringify(s))}catch(x){}}
 else if(d.op==="del"){try{localStorage.setItem(K,JSON.stringify({tok:"",correo:s.correo||""}))}catch(x){}}
 });
+/* Paolo 30-dic: en el celular, al abrir el teclado (chat de FranLu, formularios) el navegador corre la pantalla hacia arriba
+   y se cortaba el encabezado. El marco se ajusta a la parte visible de la pantalla mientras el teclado está abierto. */
+(function(){var vv=window.visualViewport;if(!vv||CAP)return;
+var fit=function(){var kb=window.innerHeight-vv.height>80;
+if(kb){f.style.top=vv.offsetTop+"px";f.style.height=vv.height+"px";f.style.bottom="auto"}else{f.style.top="";f.style.height="";f.style.bottom=""}};
+vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit);})();
 </script>
 <noscript><p style="color:#fff;font-family:Arial;padding:20px">Activa JavaScript o <a style="color:#E6442E" href="https://script.google.com/macros/s/AKfycbwQcpxNrO2hiLf283l_YYEwOJ-jT6TIXREl7A2RIS4mJOhr_L3zuX70q4qiSepP-3Ckbg/exec">entra aquí</a>.</p></noscript>
 </body></html>
