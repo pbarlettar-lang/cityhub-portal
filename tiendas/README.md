@@ -6,7 +6,8 @@ La app abre https://portal.cityhub.com.co; todo lo nuevo del portal sale solo, s
 ## Android (Google Play) · `tiendas/android/`
 Trusted Web Activity (Bubblewrap 1.28, targetSdk 36), paquete `co.com.cityhub.app`, abre `/?app=android`.
 - Armar: GitHub → Actions → «App CityHub (tiendas)». Deja el APK de prueba (y el `.aab` firmado si hay llave) en Artifacts.
-- Firma: secretos `CITYHUB_KEYSTORE_BASE64` y `CITYHUB_KEYSTORE_PASSWORD` (alias `cityhub`). La llave NO va al repo; la guarda Paolo.
+- Firma: secretos `CITYHUB_KEYSTORE_BASE64` y `CITYHUB_KEYSTORE_PASSWORD` (alias `cityhub`). La llave NO va al repo; la guarda Paolo. Creada 30-dic-2026 (SHA-256 97:31:17:AE:…:AE:0A), copia en la carpeta del proyecto App_Tiendas/LLAVE_ANDROID_GUARDAR. Primer paquete firmado: App_Tiendas/CityHub-1.0.0-1.aab.
+- Textos de la ficha, Seguridad de los datos y notas para el revisor: `tiendas/FICHA_TIENDAS.md`.
 - Dominio verificado con `/.well-known/assetlinks.json` (`_config.yml` lo publica). Hoy tiene la huella de la APK de prueba;
   hay que AGREGAR la de la llave de carga y la de Play App Signing (Play Console → Integridad de la app).
 - Nueva versión: subir `appVersionCode`/`appVersionName` en `twa-manifest.json` y `app/build.gradle`.
