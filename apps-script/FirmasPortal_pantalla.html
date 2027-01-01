@@ -1,0 +1,160 @@
+<!--
+  Pantalla de firmas del portal CityHub (1-ene-2027). COPIA DE REFERENCIA para pegar en Index.html del proyecto de la
+  página del portal. Va con FirmasPortal.gs. No cambia nada de lo que ya existe.
+
+  Cómo conectarla (3 líneas en Index.html):
+   1. Pegar TODO este bloque antes de </body>.
+   2. Después de que el usuario entra, llamar:  FirmasUI.iniciar({ tok: () => TOKEN, pedido: () => CLIENTE_ACTUAL, rol: ROL })
+      (usar los nombres de variable que tenga hoy Index.html para el token, el cliente que se está viendo y el rol).
+   3. Donde se arma Inicio:   FirmasUI.tarjetaInicio(elementoDeInicio)   → tarjeta coral «Tienes N documentos por firmar».
+      En «Más» (y en Documentos): un botón que llame FirmasUI.abrir(elementoDondeDibujar).
+      En la pestaña General de admins: FirmasUI.panelAdmin(elemento)  → subir PDF, aprobar, anular, ver estado.
+  El PDF se muestra con pdf.js (todas las páginas, sirve en iPhone) y el botón Firmar solo se activa al llegar al final.
+-->
+<style>
+.fi-w{font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0A2F46}
+.fi-c{background:#fff;border:1px solid #e3e7ea;border-radius:14px;padding:14px;margin:10px 0}
+.fi-c h3{margin:0 0 4px;font-size:16px}
+.fi-t{font-size:13px;color:#5b6b76}
+.fi-chip{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 10px}
+.fi-p{background:#fde7e3;color:#b2301e}.fi-ok{background:#e3f4ea;color:#1c6b3c}.fi-b{background:#eef1f3;color:#5b6b76}
+.fi-btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 18px;font:600 16px system-ui,sans-serif;cursor:pointer;background:#E6442E;color:#fff;width:100%;margin-top:10px}
+.fi-btn.sec{background:#eef1f3;color:#0A2F46}.fi-btn:disabled{opacity:.45}
+.fi-in{width:100%;min-height:46px;border:1px solid #cdd5da;border-radius:10px;padding:0 12px;font-size:16px;margin-top:6px;box-sizing:border-box}
+.fi-cod{letter-spacing:8px;text-align:center;font-size:24px;font-weight:700}
+.fi-doc{background:#e9edf0;border-radius:12px;padding:8px;max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.fi-doc canvas{display:block;width:100%;height:auto;background:#fff;margin:0 0 8px;border-radius:4px}
+.fi-hero{background:#E6442E;color:#fff;border-radius:14px;padding:14px;margin:10px 0;cursor:pointer}
+.fi-hero b{font-size:17px}
+.fi-chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px}
+.fi-chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.fi-err{color:#b2301e;font-size:14px;margin-top:8px;min-height:1em}
+.fi-hash{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;color:#5b6b76}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+var FirmasUI = (function () {
+  var cfg = null, esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function run(fn) {
+    var args = [].slice.call(arguments, 1);
+    return new Promise(function (ok, no) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no); r[fn].apply(r, args); });
+  }
+  function chip(e) { return e === 'Firmado' ? '<span class="fi-chip fi-ok">✓ Firmado</span>' : e === 'Pendiente de firma' ? '<span class="fi-chip fi-p">Por firmar</span>' : '<span class="fi-chip fi-b">' + esc(e) + '</span>'; }
+  function b64aBytes(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function descargar(r) { var u = URL.createObjectURL(new Blob([b64aBytes(r.b64)], { type: 'application/pdf' })); var a = document.createElement('a'); a.href = u; a.download = r.nombre; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }
+
+  async function pintarPdf(cont, bytes, alFinal) {
+    cont.innerHTML = '<div class="fi-t">Cargando documento…</div>';
+    if (!window.pdfjsLib) { cont.innerHTML = '<div class="fi-err">No se pudo mostrar el documento. Usa «Descargar».</div>'; return; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var pdf = await pdfjsLib.getDocument({ data: bytes }).promise; cont.innerHTML = '';
+    for (var p = 1; p <= pdf.numPages; p++) {
+      var pg = await pdf.getPage(p), vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height; cont.appendChild(cv);
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    }
+    var revisar = function () { if (cont.scrollTop + cont.clientHeight >= cont.scrollHeight - 30) { alFinal(); cont.removeEventListener('scroll', revisar); } };
+    cont.addEventListener('scroll', revisar); revisar();
+  }
+
+  /* ---------- cliente ---------- */
+  async function tarjetaInicio(el) {
+    try {
+      var r = await run('apiFirmas', cfg.tok(), cfg.pedido()); if (!r.pendientes) return;
+      var d = document.createElement('div'); d.className = 'fi-hero fi-w';
+      d.innerHTML = '<b>✍️ Tienes ' + r.pendientes + (r.pendientes === 1 ? ' documento' : ' documentos') + ' por firmar</b><div style="font-size:14px;margin-top:4px">Tócalo para leerlo y firmarlo desde aquí.</div>';
+      d.onclick = function () { abrir(el); }; el.prepend(d);
+    } catch (e) { console.error(e); }
+  }
+
+  async function abrir(el) {
+    el.innerHTML = '<div class="fi-w"><div class="fi-t">Cargando…</div></div>';
+    var r = await run('apiFirmas', cfg.tok(), cfg.pedido());
+    var h = '<div class="fi-w"><h2 style="margin:6px 0">Documentos para firmar</h2>';
+    if (!r.firmas.length) h += '<div class="fi-c fi-t">No tienes documentos para firmar.</div>';
+    r.firmas.forEach(function (f) {
+      h += '<div class="fi-c"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(f.titulo) + '</h3>' + chip(f.estado) + '</div>' +
+        '<div class="fi-t">' + esc(f.tipo) + (f.firmado ? ' · firmado ' + esc(f.firmado.slice(0, 16)) + ' por ' + esc(f.firmante) : '') + (f.prueba ? ' · PRUEBA' : '') + '</div>' +
+        (f.estado === 'Pendiente de firma' ? '<button class="fi-btn" data-f="' + esc(f.id) + '">Leer y firmar</button>'
+          : '<button class="fi-btn sec" data-v="' + esc(f.id) + '">Ver documento</button><button class="fi-btn sec" data-c="' + esc(f.id) + '">Ver certificado de firma</button>') + '</div>';
+    });
+    el.innerHTML = h + '</div>';
+    el.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { firmar(el, r.firmas.find(function (x) { return x.id === b.dataset.f; }), r.aceptacion); }; });
+    el.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = async function () { descargar(await run('apiFirmaVer', cfg.tok(), cfg.pedido(), b.dataset.v, 'doc')); }; });
+    el.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = async function () { descargar(await run('apiFirmaVer', cfg.tok(), cfg.pedido(), b.dataset.c, 'cert')); }; });
+  }
+
+  async function firmar(el, f, aceptacion) {
+    el.innerHTML = '<div class="fi-w"><button class="fi-btn sec" id="fiVol" style="width:auto;margin:0 0 8px">← Volver</button>' +
+      '<h2 style="margin:4px 0">' + esc(f.titulo) + '</h2><div class="fi-t">Lee el documento hasta el final para poder firmarlo.</div>' +
+      '<div class="fi-doc" id="fiDoc"></div><button class="fi-btn sec" id="fiDes">Descargar PDF</button>' +
+      '<div class="fi-c" id="fiForm" style="opacity:.45;pointer-events:none"><h3>Firma</h3>' +
+      '<label class="fi-t">Nombre completo<input class="fi-in" id="fiNom" autocomplete="name"></label>' +
+      '<label class="fi-t" style="display:block;margin-top:8px">Cédula<input class="fi-in" id="fiDocu" inputmode="numeric"></label>' +
+      '<label class="fi-chk"><input type="checkbox" id="fiAcp"><span>' + esc(aceptacion) + '</span></label>' +
+      '<button class="fi-btn" id="fiPed" disabled>Firmar</button><div class="fi-err" id="fiErr"></div></div></div>';
+    document.getElementById('fiVol').onclick = function () { abrir(el); };
+    var form = document.getElementById('fiForm'), ped = document.getElementById('fiPed'), err = document.getElementById('fiErr');
+    var doc = await run('apiFirmaVer', cfg.tok(), cfg.pedido(), f.id, 'doc');
+    document.getElementById('fiDes').onclick = function () { descargar(doc); };
+    var revisar = function () { ped.disabled = !(document.getElementById('fiAcp').checked && document.getElementById('fiNom').value.trim().split(/\s+/).length > 1 && document.getElementById('fiDocu').value.replace(/\D/g, '').length > 4); };
+    ['fiAcp', 'fiNom', 'fiDocu'].forEach(function (i) { document.getElementById(i).addEventListener('input', revisar); document.getElementById(i).addEventListener('change', revisar); });
+    pintarPdf(document.getElementById('fiDoc'), b64aBytes(doc.b64), function () { form.style.opacity = 1; form.style.pointerEvents = 'auto'; });
+    ped.onclick = async function () {
+      ped.disabled = true; err.textContent = '';
+      var r = await run('apiFirmaPedirCodigo', cfg.tok(), cfg.pedido(), f.id, document.getElementById('fiNom').value, document.getElementById('fiDocu').value, document.getElementById('fiAcp').checked);
+      if (!r.ok) { err.textContent = r.msg; ped.disabled = false; return; }
+      form.innerHTML = '<h3>Escribe el código</h3><div class="fi-t">Te lo enviamos a ' + esc(r.a) + '. Vence en 10 minutos.</div>' +
+        '<input class="fi-in fi-cod" id="fiCod" inputmode="numeric" maxlength="6" autocomplete="one-time-code">' +
+        '<button class="fi-btn" id="fiConf">Confirmar firma</button><div class="fi-err" id="fiErr2"></div>';
+      document.getElementById('fiCod').focus();
+      document.getElementById('fiConf').onclick = async function () {
+        var b = this, e2 = document.getElementById('fiErr2'); b.disabled = true; e2.textContent = '';
+        var c = await run('apiFirmaConfirmar', cfg.tok(), cfg.pedido(), f.id, document.getElementById('fiCod').value, navigator.userAgent);
+        if (!c.ok) { e2.textContent = c.msg; b.disabled = false; return; }
+        el.innerHTML = '<div class="fi-w"><div class="fi-c" style="text-align:center"><div style="font-size:44px">✅</div><h3>Documento firmado</h3>' +
+          '<div class="fi-t">' + esc(c.cuando) + '. Queda guardado aquí con su certificado, para ti y para CityHub.</div>' +
+          '<button class="fi-btn" id="fiFin">Listo</button></div></div>';
+        document.getElementById('fiFin').onclick = function () { abrir(el); };
+      };
+    };
+  }
+
+  /* ---------- admin ---------- */
+  async function panelAdmin(el, cod) {
+    var r = await run('apiFirmasAdmin', cfg.tok(), cod || '');
+    var h = '<div class="fi-w"><h2 style="margin:6px 0">Firmas</h2>' +
+      '<div class="fi-c"><h3>Subir documento para firma</h3><div class="fi-t">Queda en borrador: el cliente no lo ve hasta que se apruebe.</div>' +
+      '<input class="fi-in" id="faCod" placeholder="Código del cliente (C2, DEMO…)" value="' + esc(cod || '') + '">' +
+      '<input class="fi-in" id="faTit" placeholder="Título (ej. Otrosí No. 1 Cocina 2)">' +
+      '<select class="fi-in" id="faTip">' + r.tipos.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select>' +
+      '<input class="fi-in" id="faNot" placeholder="Nota interna (no la ve el cliente)">' +
+      '<input class="fi-in" id="faPdf" type="file" accept="application/pdf" style="padding-top:10px">' +
+      '<button class="fi-btn" id="faSub">Subir en borrador</button><div class="fi-err" id="faErr"></div></div>';
+    r.firmas.forEach(function (f) {
+      h += '<div class="fi-c"><div style="display:flex;justify-content:space-between;gap:8px"><h3>' + esc(f.cliente) + ' · ' + esc(f.titulo) + '</h3>' + chip(f.estado) + '</div>' +
+        '<div class="fi-t">' + esc(f.tipo) + ' · subido ' + esc(String(f.creado).slice(0, 16)) + (f.aprobadoPor ? ' · aprobó ' + esc(f.aprobadoPor) : '') +
+        (f.abierto ? ' · el cliente lo abrió ' + esc(String(f.abierto).slice(0, 16)) : '') + (f.firmado ? ' · firmó ' + esc(f.firmante) + ' ' + esc(String(f.firmado).slice(0, 16)) : '') + (f.prueba ? ' · PRUEBA' : '') + '</div>' +
+        (f.nota ? '<div class="fi-t">🔒 ' + esc(f.nota) + '</div>' : '') + '<div class="fi-hash">SHA-256 ' + esc(f.huella) + '</div>' +
+        (f.estado === 'Borrador' && r.puedeAprobar ? '<button class="fi-btn" data-a="' + esc(f.id) + '">Aprobar: que el cliente lo vea y lo firme</button>' : '') +
+        (f.estado === 'Borrador' && !r.puedeAprobar ? '<div class="fi-t">Esperando aprobación de Paolo.</div>' : '') +
+        (f.estado !== 'Firmado' && f.estado !== 'Anulado' ? '<button class="fi-btn sec" data-x="' + esc(f.id) + '">Anular</button>' : '') + '</div>';
+    });
+    el.innerHTML = h + '</div>';
+    document.getElementById('faSub').onclick = function () {
+      var fl = document.getElementById('faPdf').files[0], e = document.getElementById('faErr'), b = this;
+      if (!fl) { e.textContent = 'Elige el PDF.'; return; }
+      b.disabled = true; var rd = new FileReader();
+      rd.onload = async function () {
+        try { await run('apiFirmaCrear', cfg.tok(), document.getElementById('faCod').value, document.getElementById('faTit').value, document.getElementById('faTip').value, fl.name, 'application/pdf', String(rd.result).split(',')[1], document.getElementById('faNot').value); panelAdmin(el, cod); }
+        catch (x) { e.textContent = x.message || x; b.disabled = false; }
+      };
+      rd.readAsDataURL(fl);
+    };
+    el.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = async function () { b.disabled = true; var x = await run('apiFirmaAprobar', cfg.tok(), b.dataset.a); if (!x.ok) { b.disabled = false; b.textContent = x.msg; return; } panelAdmin(el, cod); }; });
+    el.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = async function () { if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = 'Toca otra vez para anular'; return; } await run('apiFirmaAnular', cfg.tok(), b.dataset.x, ''); panelAdmin(el, cod); }; });
+  }
+
+  return { iniciar: function (c) { cfg = c; }, tarjetaInicio: tarjetaInicio, abrir: abrir, panelAdmin: panelAdmin };
+})();
+</script>
