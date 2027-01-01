@@ -79,7 +79,7 @@ function publicoFirma_(r) {   // lo que ve el cliente (nunca la nota interna ni 
 function correoFirma_(u, cod) {
   if (u.rol === 'Admin') return correo_(u.correo);                    // prueba de un admin: a su propio correo
   if (/@/.test(u.correo || '')) return correo_(u.correo);             // usuario con correo registrado
-  if (typeof correoDeNit_ === 'function') { var c = correoDeNit_(u.codigo || cod); if (c) return correo_(c); }
+  if (typeof correoDeNit_ === 'function') { var c = correoDeNit_(u.correo); if (c) return correo_(c); }   // usuario = NIT
   var p = partner_(cod); return p && /@/.test(p.correo || '') ? correo_(String(p.correo).split(/[,;\s]+/)[0]) : '';
 }
 function mandarCorreoFirma_(to, asunto, html) {
@@ -120,7 +120,7 @@ function apiFirmaAprobar(token, id) {
     suceso_(cod, 'Documento para firmar', r['Título'] + ' — ya lo puedes leer y firmar en la app.', '', 'Equipo');
     acceso_(u, cod, 'firma: aprobado para el cliente', id);
     if (/^si/i.test(PropertiesService.getScriptProperties().getProperty('FIRMA_PUSH') || '') && typeof pushA_ === 'function')
-      try { pushA_(cod, 'Documento para firmar', r['Título'] + ': tócalo para leerlo y firmarlo.', '#firmas'); } catch (e) { console.error(e); }
+      try { pushA_([cod], 'Documento para firmar', r['Título'] + ': tócalo para leerlo y firmarlo.', '#firmas'); } catch (e) { console.error(e); }
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -274,6 +274,8 @@ function certificadoFirma_(r, d) {
 function probarFirmas() {
   soloDueno_();
   firmasHoja_();
+  var pr = PropertiesService.getScriptProperties();   // si nadie está configurado para aprobar, queda el dueño del script (Paolo)
+  if (!pr.getProperty('FIRMA_APRUEBAN')) pr.setProperty('FIRMA_APRUEBAN', Session.getEffectiveUser().getEmail());
   var html = '<html><body style="font-family:Arial;font-size:13px;margin:40px"><h2>OTROSÍ DE MUESTRA (documento de prueba)</h2>' +
     '<p>Entre ILTS S.A.S. y COCINA DEMO S.A.S. (datos de prueba) se acuerda, a modo de ejemplo:</p>' +
     '<p><b>Primera.</b> El canon mensual de la Cocina Demo será de $1.000.000 + IVA desde el 1 de febrero de 2027.</p>' +
@@ -287,3 +289,11 @@ function probarFirmas() {
   firmasHoja_().appendRow(fila);
   Logger.log('Pestaña Firmas lista. Muestra ' + id + ' en Borrador para DEMO. Apruébala desde el portal y fírmala con «Ver como lo ve el cliente».');
 }
+
+/** Diagnóstico (1-ene-2027): guarda mensajes de la pantalla de firmas en la caché 6 h; verFirmaLog() los muestra en el editor. */
+function apiFirmaLog(m) {
+  var c = CacheService.getScriptCache(), k = 'FIRMA_LOG', v = c.get(k) || '';
+  v = (v + '\n' + Utilities.formatDate(new Date(), 'America/Bogota', 'HH:mm:ss') + ' ' + String(m).slice(0, 300)).slice(-6000);
+  c.put(k, v, 21600); return true;
+}
+function verFirmaLog() { Logger.log(CacheService.getScriptCache().get('FIRMA_LOG') || '(vacio)'); }

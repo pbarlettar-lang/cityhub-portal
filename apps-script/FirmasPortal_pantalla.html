@@ -2,7 +2,9 @@
   Pantalla de firmas del portal CityHub (1-ene-2027). COPIA DE REFERENCIA para pegar en Index.html del proyecto de la
   página del portal. Va con FirmasPortal.gs. No cambia nada de lo que ya existe.
 
-  Cómo conectarla (3 líneas en Index.html):
+  Cómo conectarla: pegar este bloque antes de </body>, poner la parte A de los GANCHOS (al final) DENTRO del bloque principal y, en pintarTabs,
+  agregar ['firmasadm','✍️ Firmas'] a la lista de General de admins (después de ['lecturas','Lecturas de medidores']).
+  Referencia de las funciones (por si cambian los nombres del portal):
    1. Pegar TODO este bloque antes de </body>.
    2. Después de que el usuario entra, llamar:  FirmasUI.iniciar({ tok: () => TOKEN, pedido: () => CLIENTE_ACTUAL, rol: ROL })
       (usar los nombres de variable que tenga hoy Index.html para el token, el cliente que se está viendo y el rol).
@@ -31,7 +33,6 @@
 .fi-err{color:#b2301e;font-size:14px;margin-top:8px;min-height:1em}
 .fi-hash{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;color:#5b6b76}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 var FirmasUI = (function () {
   var cfg = null, esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -45,6 +46,8 @@ var FirmasUI = (function () {
 
   async function pintarPdf(cont, bytes, alFinal) {
     cont.innerHTML = '<div class="fi-t">Cargando documento…</div>';
+    // pdf.js se carga solo al abrir un documento: una etiqueta <script src> fija al final de Index.html dejaba sin correr los scripts del portal.
+    if (!window.pdfjsLib) await new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); setTimeout(ok, 15000); });
     if (!window.pdfjsLib) { cont.innerHTML = '<div class="fi-err">No se pudo mostrar el documento. Usa «Descargar».</div>'; return; }
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     var pdf = await pdfjsLib.getDocument({ data: bytes }).promise; cont.innerHTML = '';
@@ -63,7 +66,7 @@ var FirmasUI = (function () {
       var r = await run('apiFirmas', cfg.tok(), cfg.pedido()); if (!r.pendientes) return;
       var d = document.createElement('div'); d.className = 'fi-hero fi-w';
       d.innerHTML = '<b>✍️ Tienes ' + r.pendientes + (r.pendientes === 1 ? ' documento' : ' documentos') + ' por firmar</b><div style="font-size:14px;margin-top:4px">Tócalo para leerlo y firmarlo desde aquí.</div>';
-      d.onclick = function () { abrir(el); }; el.prepend(d);
+      d.onclick = function () { if (cfg.irA) cfg.irA(); else abrir(el); }; el.prepend(d);
     } catch (e) { console.error(e); }
   }
 
@@ -138,6 +141,7 @@ var FirmasUI = (function () {
         (f.nota ? '<div class="fi-t">🔒 ' + esc(f.nota) + '</div>' : '') + '<div class="fi-hash">SHA-256 ' + esc(f.huella) + '</div>' +
         (f.estado === 'Borrador' && r.puedeAprobar ? '<button class="fi-btn" data-a="' + esc(f.id) + '">Aprobar: que el cliente lo vea y lo firme</button>' : '') +
         (f.estado === 'Borrador' && !r.puedeAprobar ? '<div class="fi-t">Esperando aprobación de Paolo.</div>' : '') +
+        (f.cliente === 'DEMO' && f.estado !== 'Borrador' && f.estado !== 'Anulado' && cfg.verDemo ? '<button class="fi-btn sec" data-demo="1">👁 Probar como cliente (Cocina Demo)</button>' : '') +
         (f.estado !== 'Firmado' && f.estado !== 'Anulado' ? '<button class="fi-btn sec" data-x="' + esc(f.id) + '">Anular</button>' : '') + '</div>';
     });
     el.innerHTML = h + '</div>';
@@ -152,9 +156,30 @@ var FirmasUI = (function () {
       rd.readAsDataURL(fl);
     };
     el.querySelectorAll('[data-a]').forEach(function (b) { b.onclick = async function () { b.disabled = true; var x = await run('apiFirmaAprobar', cfg.tok(), b.dataset.a); if (!x.ok) { b.disabled = false; b.textContent = x.msg; return; } panelAdmin(el, cod); }; });
+    el.querySelectorAll('[data-demo]').forEach(function (b) { b.onclick = function () { cfg.verDemo(); }; });
     el.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = async function () { if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = 'Toca otra vez para anular'; return; } await run('apiFirmaAnular', cfg.tok(), b.dataset.x, ''); panelAdmin(el, cod); }; });
   }
 
   return { iniciar: function (c) { cfg = c; }, tarjetaInicio: tarjetaInicio, abrir: abrir, panelAdmin: panelAdmin };
 })();
+</script>
+<!-- GANCHOS (van en DOS partes, así quedó instalado el 1-ene-2027, portal v139):
+  A) DENTRO del bloque principal de Index.html, justo antes de su llave de cierre «} /* fin del bloque… */» al final del
+     script grande. Ese bloque encierra tok, yo, cli, VIEWS, TABS, ir, $, cache y pintarTabs: un <script> aparte NO los ve
+     («VIEWS is not defined»). Pegar allí:
+
+window.__firmasGanchos = function () {
+  FirmasUI.iniciar({ tok: function () { return tok; }, pedido: function () { return cli || ''; }, irA: function () { ir('firmas'); },
+    verDemo: function () { cli = 'DEMO'; cache = {}; window.verCli = true; pintarTabs(); ir('firmas'); } });
+  VIEWS.firmas = async function () { if (yo && yo.rol === 'Admin' && !window.verCli) return FirmasUI.panelAdmin($('main'), cli || ''); return FirmasUI.abrir($('main')); };
+  VIEWS.firmasadm = async function () { return FirmasUI.panelAdmin($('main'), ''); };
+  var vi = VIEWS.inicio.bind(VIEWS);
+  VIEWS.inicio = async function (p) { await vi(p); try { if (yo && (yo.rol === 'Cliente' || (yo.rol === 'Admin' && cli))) await FirmasUI.tarjetaInicio($('main')); } catch (e) { console.error(e); } };
+  TABS.push(['firmas', 'Firmas']);
+};
+
+  B) Este último script (después de FirmasUI) los llama: -->
+<script>
+window.fiLog = function (m) { try { console.log('Firmas: ' + m); } catch (x) {} };
+(function () { try { window.__firmasGanchos(); } catch (e) { fiLog('ganchos ERROR ' + e.message); } })();
 </script>
