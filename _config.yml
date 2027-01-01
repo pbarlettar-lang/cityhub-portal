@@ -1,2 +1,2 @@
 include: [".well-known"]
-exclude: ["tiendas", "apps-script", "node_modules", "README.md"]
+exclude: ["tiendas", "apps-script", "node_modules", "README.md", "CLAUDE.md", ".claude"]

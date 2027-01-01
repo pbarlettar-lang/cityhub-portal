@@ -1,0 +1,12 @@
+# Archivos que Claude no cambia sin confirmar. Formato: patrón | por qué
+CNAME | es el dominio portal.cityhub.com.co; si se daña el portal y la app se caen
+.well-known/assetlinks.json | tiene las huellas de firma de la app Android; si se daña la app abre con barra de navegador o no abre
+_config.yml | decide qué publica GitHub Pages (un error aquí ya tumbó la publicación, PR 7)
+sw.js | notificaciones del portal; lleva la dirección del Apps Script
+manifest.json | nombre e íconos de la app instalada
+tiendas/android/twa-manifest.json | versión y datos de la app de Play Store
+tiendas/android/app/build.gradle | versión y firma de la app Android
+tiendas/ios/capacitor.config.json | configuración de la app de iPhone
+tiendas/ios/ios/App/App/Info.plist | permisos de la app de iPhone
+.github/workflows/* | arma y firma la app de las tiendas
+.claude/* | son las reglas y el candado de Claude
